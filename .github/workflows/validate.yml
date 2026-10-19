@@ -1,0 +1,24 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validator tests
+        run: node tests/run-tests.js
+      - name: Template passes the validator
+        run: node scripts/validate_stepper.js assets/stepper-template.html
+      - name: No em-dash characters
+        run: |
+          if grep -rl $'\xe2\x80\x94' --exclude-dir=.git --exclude-dir=tests . ; then
+            echo "em-dash found" && exit 1
+          fi

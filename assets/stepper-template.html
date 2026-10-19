@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code stepper</title>
+<!--
+  Interactive code stepper from the code-visual-explain skill.
+  Edit only the SCENARIO block in the script at the bottom, then run
+  node scripts/validate_stepper.js on the result.
+  To render inline in a chat widget, copy the <style> and the contents of <body>
+  (host theme variables such as --text-primary are used when present).
+  The sample scenario is made up: orders get the wrong warehouse because the code
+  compares only the first character of the region code.
+-->
+<style>
+:root{
+  --tx:var(--text-primary,#1f1e1d);--tx2:var(--text-secondary,#5f5e5a);--tx3:var(--text-muted,#888780);
+  --bg:var(--surface-0,#ffffff);--card:var(--surface-1,#f4f3ee);--line:var(--border,#dddcd5);--line2:var(--border-strong,#c9c7bf);
+  --acc-bg:var(--bg-accent,#e6f1fb);--acc-tx:var(--text-accent,#0c447c);
+  --ok-bg:var(--bg-success,#eaf3de);--ok-tx:var(--text-success,#27500a);
+  --bad-bg:var(--bg-danger,#fcebeb);--bad-tx:var(--text-danger,#791f1f);
+  --warn-bg:var(--bg-warning,#faeeda);--warn-tx:var(--text-warning,#633806);
+  --mono:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);--r:var(--radius,8px);
+}
+@media (prefers-color-scheme:dark){:root{
+  --tx:var(--text-primary,#ecebe7);--tx2:var(--text-secondary,#b4b2a9);--tx3:var(--text-muted,#888780);
+  --bg:var(--surface-0,#1c1c1b);--card:var(--surface-1,#262624);--line:var(--border,#3a3a37);--line2:var(--border-strong,#4a4a46);
+  --acc-bg:var(--bg-accent,#0c447c);--acc-tx:var(--text-accent,#e6f1fb);
+  --ok-bg:var(--bg-success,#27500a);--ok-tx:var(--text-success,#eaf3de);
+  --bad-bg:var(--bg-danger,#791f1f);--bad-tx:var(--text-danger,#fcebeb);
+  --warn-bg:var(--bg-warning,#633806);--warn-tx:var(--text-warning,#faeeda);
+}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,sans-serif}
+.cs{max-width:760px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;font-size:13px;color:var(--tx2)}
+.cs button,.cs select{font:inherit;font-size:13px;color:var(--tx);background:transparent;border:0.5px solid var(--line2);border-radius:var(--r);padding:5px 10px;cursor:pointer}
+.cs button.on{background:var(--acc-bg);color:var(--acc-tx)}
+.code{background:var(--card);border-radius:var(--r);padding:8px 0;font-family:var(--mono);font-size:12px;line-height:1.6;margin:0 0 10px}
+.fh{font-family:system-ui,sans-serif;font-size:12px;color:var(--tx3);padding:2px 10px 4px}
+.cl{display:flex;gap:10px;padding:1px 10px;white-space:pre-wrap;word-break:break-word}
+.cl .n{color:var(--tx3);min-width:28px;text-align:right;flex:none}
+.cl.on{background:var(--acc-bg);color:var(--acc-tx)}
+.cl.on .n{color:var(--acc-tx)}
+.mk{background:var(--warn-bg);color:var(--warn-tx);border-radius:3px;padding:0 2px}
+.expr{font-family:var(--mono);font-size:13px;padding:8px 12px;border-radius:var(--r);border:0.5px solid var(--line2);margin:0 0 8px;white-space:pre-wrap}
+.cap{font-size:14px;line-height:1.6;margin:0 0 12px;min-height:44px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 8px;border-bottom:0.5px solid var(--line);text-align:left}
+th{font-weight:500;color:var(--tx2);font-size:12px}
+tr.scan td{background:var(--acc-bg);color:var(--acc-tx)}
+tr.good td{background:var(--ok-bg);color:var(--ok-tx)}
+tr.bad td{background:var(--bad-bg);color:var(--bad-tx)}
+.tag{font-size:11px;padding:1px 6px;border-radius:var(--r);border:0.5px solid var(--line2);margin-left:6px}
+.fx{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.fc{background:var(--card);border-radius:var(--r);padding:10px 12px}
+.fc .l{font-size:13px;color:var(--tx2)}
+.fc .v{font-size:22px;font-weight:500}
+.fc .v.bad{color:var(--bad-tx)}
+</style>
+</head>
+<body>
+<div class="cs">
+  <div class="ctl">
+    <span>Record</span><select id="selR"></select>
+    <span id="varWrap"><span>Variant</span> <select id="selV"></select></span>
+    <span style="display:flex;gap:4px"><button id="bCur" class="on">Current code</button><button id="bFix">Fixed code</button></span>
+  </div>
+  <div id="code"></div>
+  <div class="ctl">
+    <button id="bBack" aria-label="Previous step">Back</button>
+    <button id="bNext" aria-label="Next step">Next</button>
+    <button id="bReset">Reset</button>
+    <span id="pos"></span>
+  </div>
+  <div id="expr" class="expr"></div>
+  <div id="cap" class="cap"></div>
+  <table><thead id="thead"></thead><tbody id="rows"></tbody></table>
+  <div id="fx" class="fx"></div>
+</div>
+
+<script>
+/* ---------- SCENARIO: the only part to edit ---------- */
+const SCENARIO = {
+  // Real lines, copied verbatim, with real line numbers. `key` lets steps highlight a line;
+  // `fixed` replaces the text when "Fixed code" is selected.
+  files: [
+    {path: 'src/orders/assign-warehouse.js', lines: [
+      {n: 12, text: 'function assignWarehouses(orders) {', key: ''},
+      {n: 13, text: '  return orders.map(order => {', key: 'map'},
+      {n: 14, text: '    order.warehouse = warehouses.find(w => w.region_code.includes(order.region_code[0]))', key: 'find',
+        fixed: '    order.warehouse = warehouses.find(w => w.id === order.warehouse_id)'},
+      {n: 15, text: '    return order', key: ''},
+      {n: 16, text: '  })', key: ''},
+    ]},
+    {path: 'src/orders/delivery-quote.js', lines: [
+      {n: 40, text: 'const days = order.warehouse.delivery_days', key: 'days'},
+      {n: 41, text: 'quote.text = `Arrives in ${days} days`', key: 'quote'},
+    ]},
+  ],
+  // The collection the code walks, in the order the code sees it.
+  table: {
+    columns: [
+      {label: 'region_code', get: row => row.region_code, mono: true},
+      {label: 'warehouse', get: row => row.name},
+      {label: 'id', get: row => row.id},
+    ],
+    rows: [
+      {region_code: 'US-007', id: 7, name: 'Denver', delivery_days: 6},
+      {region_code: 'EU-001', id: 1, name: 'Lisbon', delivery_days: 2},
+      {region_code: 'EU-042', id: 42, name: 'Berlin', delivery_days: 4},
+      {region_code: 'UK-015', id: 15, name: 'Leeds', delivery_days: 3},
+    ],
+    realTag: 'should match',
+  },
+  records: [
+    {label: 'Ana (EU-042)', name: 'Ana', region_code: 'EU-042', warehouse_id: 42},
+    {label: 'Ben (UK-015)', name: 'Ben', region_code: 'UK-015', warehouse_id: 15},
+    {label: 'Cara (US-007)', name: 'Cara', region_code: 'US-007', warehouse_id: 7},
+  ],
+  variants: null, // or [{label: 'Billing'}, {label: 'Shipping'}]
+
+  // Index of the table row the code should have matched for this record; that row gets the tag.
+  expected(record, variant) {
+    return SCENARIO.table.rows.findIndex(r => r.id === record.warehouse_id);
+  },
+
+  // Return the steps for one record, variant and mode ('cur' or 'fix').
+  // Step fields: on (line keys), mark ({key, text} sub-expression to mark), expr, caption,
+  // scan (row index checked), ok (that check's result), final (result is assigned),
+  // effects ([{label, value, bad}]).
+  buildSteps(record, variant, mode) {
+    const rows = SCENARIO.table.rows;
+    const cur = mode === 'cur';
+    const key = record.region_code[0];
+    const realIndex = rows.findIndex(r => r.id === record.warehouse_id);
+    const steps = [];
+    steps.push({on: ['map'], expr: `order.region_code = "${record.region_code}"     order.warehouse_id = ${record.warehouse_id}`,
+      caption: `${record.name}'s order arrives. It should ship from ${rows[realIndex].name}.`});
+    if (cur) {
+      steps.push({on: ['find'], mark: {key: 'find', text: 'order.region_code[0]'}, expr: `order.region_code[0]   →   "${key}"`,
+        caption: `[0] keeps only the first character, so "${record.region_code}" becomes "${key}". The part that tells regions apart is gone.`});
+    } else {
+      steps.push({on: ['find'], expr: `order.warehouse_id   →   ${record.warehouse_id}`,
+        caption: 'The fix compares the unique id instead of a piece of the code text.'});
+    }
+    let found = -1;
+    for (let i = 0; i < rows.length; i++) {
+      const ok = cur ? rows[i].region_code.includes(key) : rows[i].id === record.warehouse_id;
+      steps.push({on: ['find'], scan: i, ok,
+        expr: cur ? `"${rows[i].region_code}".includes("${key}")   →   ${ok}` : `${rows[i].id} === ${record.warehouse_id}   →   ${ok}`,
+        caption: ok ? 'find() stops at the first true and never looks further.' : 'No match, so find() moves on.'});
+      if (ok) { found = i; break; }
+    }
+    const right = found === realIndex;
+    steps.push({on: ['find'], scan: found, ok: true, final: true, expr: `order.warehouse = ${rows[found].name}`,
+      caption: right ? `Right, but only because ${rows[found].name} happens to be first.` : `Wrong: ${record.name} gets ${rows[found].name} instead of ${rows[realIndex].name}.`});
+    const effects = [
+      {label: `Quote shows (${rows[found].name})`, value: `${rows[found].delivery_days} days`, bad: !right},
+      {label: `Real delivery (${rows[realIndex].name})`, value: `${rows[realIndex].delivery_days} days`, bad: false},
+    ];
+    steps.push({on: ['days', 'quote'], scan: found, ok: true, final: true, effects,
+      expr: `days = ${rows[found].delivery_days}`,
+      caption: right ? 'The quote matches the real delivery time.' : `${record.name} is told ${rows[found].delivery_days} days; the parcel really takes ${rows[realIndex].delivery_days}.`});
+    return steps;
+  },
+};
+/* ---------- renderer: no edits needed below ---------- */
+(function () {
+  const S = SCENARIO, $ = id => document.getElementById(id);
+  let mode = 'cur', steps = [], si = 0;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  S.records.forEach((r, i) => $('selR').add(new Option(r.label, i)));
+  if (S.variants) { S.variants.forEach((v, i) => $('selV').add(new Option(v.label, i))); } else { $('varWrap').style.display = 'none'; }
+  $('thead').innerHTML = '<tr>' + S.table.columns.map(c => '<th>' + esc(c.label) + '</th>').join('') + '<th>check</th></tr>';
+  function rebuild() {
+    const rec = S.records[+$('selR').value], vr = S.variants ? S.variants[+$('selV').value] : null;
+    steps = S.buildSteps(rec, vr, mode);
+    si = 0;
+    render();
+  }
+  function setMode(m) { mode = m; $('bCur').classList.toggle('on', m === 'cur'); $('bFix').classList.toggle('on', m === 'fix'); rebuild(); }
+  function go(d) { si = Math.max(0, Math.min(steps.length - 1, si + d)); render(); }
+  function render() {
+    const st = steps[si], on = st.on || [];
+    $('code').innerHTML = S.files.map(f => '<div class="code"><div class="fh">' + esc(f.path) + '</div>' + f.lines.map(l => {
+      let t = esc(mode === 'fix' && l.fixed ? l.fixed : l.text);
+      if (st.mark && st.mark.key === l.key && l.key) { t = t.replace(esc(st.mark.text), '<span class="mk">' + esc(st.mark.text) + '</span>'); }
+      return '<div class="cl' + (l.key && on.includes(l.key) ? ' on' : '') + '"><span class="n">' + l.n + '</span><span>' + t + '</span></div>';
+    }).join('') + '</div>').join('');
+    $('pos').textContent = 'Step ' + (si + 1) + ' of ' + steps.length;
+    $('expr').textContent = st.expr || '';
+    $('cap').textContent = st.caption || '';
+    const rec = S.records[+$('selR').value], vr = S.variants ? S.variants[+$('selV').value] : null;
+    const realIndex = S.expected(rec, vr);
+    $('rows').innerHTML = S.table.rows.map((row, i) => {
+      let cls = '', chk = '';
+      if (st.scan !== undefined && i <= st.scan) {
+        const hit = i === st.scan && st.ok;
+        chk = hit ? 'true' : 'false';
+        if (i === st.scan) { cls = hit && st.final ? (i === realIndex ? 'good' : 'bad') : 'scan'; }
+      }
+      const cells = S.table.columns.map((c, ci) => '<td' + (c.mono ? ' style="font-family:var(--mono)"' : '') + '>' + esc(c.get(row)) +
+        (ci === 1 && i === realIndex ? '<span class="tag">' + esc(S.table.realTag) + '</span>' : '') + '</td>').join('');
+      return '<tr class="' + cls + '">' + cells + '<td>' + chk + '</td></tr>';
+    }).join('');
+    $('fx').innerHTML = (st.effects || []).map(e => '<div class="fc"><div class="l">' + esc(e.label) + '</div><div class="v' + (e.bad ? ' bad' : '') + '">' + esc(e.value) + '</div></div>').join('');
+  }
+  $('selR').onchange = rebuild; $('selV').onchange = rebuild;
+  $('bCur').onclick = () => setMode('cur'); $('bFix').onclick = () => setMode('fix');
+  $('bBack').onclick = () => go(-1); $('bNext').onclick = () => go(1); $('bReset').onclick = () => { si = 0; render(); };
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') { return; }
+    if (e.key === 'ArrowRight') { go(1); }
+    if (e.key === 'ArrowLeft') { go(-1); }
+  });
+  rebuild();
+})();
+</script>
+</body>
+</html>

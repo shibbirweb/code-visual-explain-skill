@@ -1,0 +1,43 @@
+{
+  "skill_name": "code-visual-explain",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "please explain this ticket: the order list sometimes shows the wrong warehouse for an order. here is the ticket text and the comments, the fix is in src/orders/assign-warehouse.js",
+      "expected_output": "A short text explanation that splits the ticket into parts, says which part is a real bug today and which is cosmetic, lists anything a later comment overruled, and links the real file and line. No visual yet.",
+      "files": [],
+      "expectations": [
+        "The reply quotes or links the real line in src/orders/assign-warehouse.js with its current line number",
+        "The reply states the type of the value being indexed (string or array) and what that means for the expression",
+        "The reply says where the wrong value is consumed and what is not affected",
+        "The reply has no visual and offers none unprompted beyond one short line",
+        "No em-dash characters in the reply"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "can you visualize the issue in an easy way",
+      "expected_output": "One simple today vs after picture with one row per part of the problem, at most four rows, rendered inline when the agent can, otherwise saved as an HTML file, followed by a short reply that does not repeat the picture.",
+      "files": [],
+      "expectations": [
+        "Exactly one picture, with a today column and an after column",
+        "At most four rows, each box with a short title and a short example",
+        "Colors work in light and dark themes",
+        "The reply text does not repeat the picture's content"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "why is this happening? connect the code with the visualization so i can understand it, make it interactive",
+      "expected_output": "An interactive code stepper built from assets/stepper-template.html with the real code lines, a Current code / Fixed code toggle, two or three made-up records, the data table filled row by row, and effect cards; the validator prints OK with --root; the reply says what is real and what is made up.",
+      "files": [],
+      "expectations": [
+        "The page is built from assets/stepper-template.html and only its SCENARIO block differs",
+        "node scripts/validate_stepper.js <page> --root <repo> prints a line starting with OK",
+        "At least one record lands on the wrong row with the current code and every record lands on the expected row with the fixed code",
+        "The guilty sub-expression is marked in the code panel on the step that explains it",
+        "The reply says the sample records are made up and marks the fixed line as a proposal"
+      ]
+    }
+  ]
+}
